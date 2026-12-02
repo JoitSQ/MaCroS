@@ -1,7 +1,7 @@
 
 
 class Security:
-    def __init__(self, ui):
+    def __init__(self, ui, debug_main):
         from UInit import UI
         self.ui = ui
         self.publickey = None

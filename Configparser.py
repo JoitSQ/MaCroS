@@ -5,14 +5,14 @@ from pathlib import Path
 
 class Config:
 
-    def __init__(self, ui):
+    def __init__(self, ui, debug_main):
         from MemorySync import MemorySync
 
         self.ui = ui
-        self.memory = MemorySync(ui)
+        self.memory = MemorySync(ui, debug_main)
         self.structure = r'C:\MaCroS'
         self.config_file = rf'{self.structure}\config.txt'
-
+        self.debug = debug_main
 
     def resource_path(self, relative_path):
         if getattr(sys, 'frozen', False):
@@ -23,15 +23,22 @@ class Config:
 
 
     def first_boot(self):
+
+
         # Pathing skeleton
         if not Path.exists(self.structure):
+            print('no_file_structure') if self.debug else 0
+
             Path.mkdir(self.structure)
             open(self.config_file, 'a').close()
 
         # Config skeleton
 
         if Path.is_file(self.config_file):
+            print('config_found') if self.debug else 0
+
             if not open(self.config_file, 'r', encoding='utf-8').readlines():
+                print('config_empty') if self.debug else 0
                 chatlist = open(self.config_file, 'w', encoding = 'utf-8')
                 chatlist.write('[@IPSets]\n')
 
@@ -44,13 +51,24 @@ class Config:
                 chatlist.write(f'[@UserName]\nNoName')
 
                 chatlist.close()
+
+                print('config_formed') if self.debug else 0
+
         self.booted = True
+
+        print('bg_config_done') if self.debug else 0
 
 
     def chatlist_read(self):
+
+        print('bg_read_chat') if self.debug else 0
+
         c=0
         self.ui.chat=[]
         self.ui.chatlabel=[]
+
+        print('bg_chat_variables_reset') if self.debug else 0
+
         chatlist = open(r"C:\MaCroS\config.txt", 'r', encoding='utf-8')
 
         chatlisttemp = chatlist.readlines()
@@ -83,7 +101,7 @@ class Config:
                 encoding='utf-8'
             ).close()
 
-        self.memory.IDDater()
+        self.memory.message_sorter(chatid)
 
         self.ui.messages_load()
 
@@ -167,3 +185,21 @@ class Config:
             return '0xc000B2'
         else:
             return '1xc1UNb'
+
+
+
+
+    # Config structure:
+
+    # [@IPSets]
+    # Myself
+    # [@NamePlates]
+    # Saved Messages
+    # [@Username]
+    # . // Soja \\ .
+    #
+    # flag1
+    # flag2
+    # flag3
+    # ...
+    # flag{N}

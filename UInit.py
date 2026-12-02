@@ -10,28 +10,29 @@ from pathlib import Path
 
 class UI:
 
-    def __init__(self, windo):
+    def __init__(self, windo, debug_main):
         from MemorySync import MemorySync
         from Networking import Networking
         from Security import Security
         from Configparser import Config
         from BackgroundWorker import BG
+        from Testing.debug_window import Debug
 
-
+        self.debug = Debug(debug_main)
 
         self.state = 'b'
-        self.vernumber = '0.6.4'
+        self.vernumber = '0.7'
         self.title = 'MaCroS ' + self.state + self.vernumber
 
         windo.geometry('800x800')
         self.window = windo
         windo.title(self.title)
 
-        self.bg = BG(self)
-        self.config = Config(self)
-        self.memory = MemorySync(self)
-        self.security = Security(self)
-        self.Net = Networking(self, self.memory)
+        self.bg = BG(self, self.debug)
+        self.config = Config(self, debug_main)
+        self.memory = MemorySync(self, debug_main)
+        self.security = Security(self, debug_main)
+        self.Net = Networking(self, self.memory, debug_main)
 
         self.THEbg = '#EDE8FF'
         self.bgcol = '#dde0ff'
@@ -121,20 +122,24 @@ class UI:
         self.send = ttk.Button(self.bottombar,
                                image=self.sendbi,
                                width=3,
-                               command=self.Net.send_stop)
+                               command=self.Net.sender_network)
 
         self.addchatip=ttk.Entry(self.sidebartop, width=25)
 
         self.addchatname=ttk.Entry(self.sidebartop, width=25)
         self.nicknameentry = ttk.Entry(self.sidebarbottom, width=25)
 
-        self.username = self.config.read_username() if Path(r'C:\MaCroS\config.txt').exists() else ''
+
+        self.username = self.config.read_username() if Path(r'C:\MaCroS\config.txt').exists() else 'Input_Username'
+
+        # Text strings
         self.chatuser = 'Username:'
         self.usernamehint = 'Your Username:'
         self.usernameupdate = 'Update Username'
         self.testing = 'WIP'
         self.useronline = 'User Online!'
         self.useroffline = 'User Offline!'
+        self.notif = "You've got mail!"
 
 
         self.securitywarn = ttk.Label(self.chatcanvas, text=self.testing, background=self.glasscol)
@@ -205,11 +210,18 @@ class UI:
         self.inshadowtext = ''
 
 
+    def debugfunc(self):
+        self.debug.Start_debug()
+
     def horrible_wrong(self, error):
+        self.debug.output.append(f'Exception at: {error}') 
         messagebox.showerror('Uh-oh!', f'Please look for a github issue with following code: {self.config.error_parse(error)}')
 
 
     def message_new(self, msg, direction):
+
+        self.debug.output.append('ui_new_message_appear') 
+
         message = ttk.Label(
             self.chatF,
             text=msg,
@@ -234,12 +246,14 @@ class UI:
 
 
     def button_creator(self, chat_id, chat_name):
+        self.debug.output.append('ui_chat_button_create') 
         button = ttk.Button(self.sidebarchats, text=f'{chat_name}', command=lambda: self.config.chat_open(chat_id))
         button.pack(fill="x", padx=5, pady=2)
         return button
 
 
     def button_updater(self):
+        self.debug.output.append('ui_chat_button_update') 
         for i in range(len(self.chat)):
             self.button_creator(self.chat[i], self.chatlabel[i])
 
@@ -256,6 +270,7 @@ class UI:
 
 
     # Deprecated
+    # Do not delete yet
     def init_menu(self):
 
         self.debugbtn.pack(anchor="e", pady=5)
@@ -265,6 +280,7 @@ class UI:
         self.popupmenu.pack(side="top", anchor="e", padx=10, pady=10)
 
     # Deprecated
+    # Do not delete yet
     def popup(self):
         # Add items to the popup menu
         self.init_menu()
@@ -285,8 +301,12 @@ class UI:
         # Reloading popupmenu
         self.mainmenuinit()
 
-    # Deprecated
+
+    # Packs existing frames into one another
     def mainmenuinit(self):
+
+        self.debug.output.append('ui_frame_pack') 
+
         self.glass.pack(
             padx=30,
             pady=30,
@@ -310,15 +330,21 @@ class UI:
     def messages_load(self):
 
         self.chatcanvas.yview_moveto(0)
-        # Remove currently displayed messages
+
+        self.debug.output.append('new_chat_open_scroll') 
+
+
         for widget in self.chatF.winfo_children():
             widget.destroy()
 
-        # Create every message
+        self.debug.output.append('chat_open_destroy_old') 
+
+
         for message in self.memory.messages:
             self.message_new(message[0], message[3])
 
-        # Scroll to bottom
+        self.debug.output.append('new_messages_loaded') 
+
         self.chatcanvas.update_idletasks()
         self.chatcanvas.configure(scrollregion=self.chatcanvas.bbox("all"))
         self.chatcanvas.yview_moveto(1)
@@ -332,20 +358,26 @@ class UI:
         self.window.after(100, self.incoming_updater)
 
     def chatlist_update_incoming(self):
+
+
         if self.Net.receivedmsg and self.Net.sender not in self.chat:
 
-            self.button_creator(self.Net.sender, self.memory.sendername)
+            self.debug.output.append('received_ui_payload') 
+
+            self.button_creator(self.Net.sender, self.Net.sender)
             self.chat.append(self.Net.sender)
-            self.chatlabel.append(self.memory.sendername)
+            self.chatlabel.append(self.Net.sender)
             # self.config.OpenChat(self.Net.sender)
             self.config.update_nameplates()
-            self.Net.receivedmsg = False
+        self.Net.receivedmsg = False
         self.window.after(100, self.chatlist_update_incoming)
 
 
     def online_updater(self):
+        self.debug.output.append('is_online_hiccup') 
         self.onlined = True if self.Net.is_online_networking(self.chat[self.chatid]) else False
-        if self.chat[self.chatid]==self.username:
+        self.debug.output.append('is_online_checked') 
+        if self.chat[self.chatid]==self.chat[0]:
             self.IsOnlineText.configure(text='', style='Offline.TLabel')
             self.securitywarn.configure(text='')
         elif self.onlined:

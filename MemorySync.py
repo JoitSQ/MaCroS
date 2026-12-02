@@ -3,78 +3,100 @@ from pathlib import Path
 import tkinter
 
 class MemorySync:
-    msgindex = 0
-    inmsgindex = 0
 
-    def __init__(self, ui):
+    def __init__(self, ui, debug_main):
+
+        # Variable, reading messages from file and passing them down into UI
         self.messages = []
-        self.namespace = 'MemorySync'
+
+        # Message ID variable
+        self.msgindex = 0
+
+        # UI namespace (e.g. self.ui.variable)
         self.ui = ui
-        self.RELAY = '127.0.0.1' # wtf
 
-    def IDDater(self):
-        self.MemoryStorageUpdater()
+        # Idrk why relay IP is here but let it be ig?
+        self.RELAY = 'relay_ip_here'
+
+    # Sorts messages in  the array as wanted by UI
+    def message_sorter(self, sender):
+
+        # Clear loaded messages
         self.messages = []
 
-        history = open(rf"C:\MaCroS\{self.ui.chat[self.ui.chatid]}\history-client.txt", 'r', encoding='utf-8')
+        # Go line by line and fit the messages into the array
+        for line in open(rf"C:\MaCroS\{sender}\history-client.txt", 'r', encoding='utf-8'):
 
-        for line in history:
+            # Split the message by the splitter tag
             message = line.rstrip('\n').split('⁝')
+
+            # Round the 'time' attribute of a given message up to a float point precision
             message[2] = float(message[2])
+
+            # Add the message to the array
             self.messages.append(message)
 
+        # Sort messages by time
         self.messages.sort(key=lambda x: float(x[2]))
 
-        history.close()
 
-    def MemoryStorageUpdater(self):
-        if Path(rf"C:\MaCroS\{self.ui.chat[self.ui.chatid]}").exists():
-            pass
-        else:
-            Path(rf"C:\MaCroS\{self.ui.chat[self.ui.chatid]}").mkdir()
-            open(rf"C:\MaCroS\{self.ui.chat[self.ui.chatid]}\history-client.txt", 'a', encoding='utf-8')
-        self.messageinput = self.ui.message.get('1.0', 'end-1c')
-        if self.messageinput != '':
-            history = open(rf"C:\MaCroS\{self.ui.chat[self.ui.chatid]}\history-client.txt", 'a', encoding='utf-8')
-            history.write(self.messageinput + f'⁝{self.msgindex}⁝{time.time()}⁝out' + '\n')
-            history.close()
+    def storage_update(self):
+        # Create the chat's directory if it isnt there already
+        Path(rf"C:\MaCroS\{self.ui.chat[self.ui.chatid]}").mkdir(exist_ok=True)
 
+        # Create and open the chat's history file
+        history = open(rf"C:\MaCroS\{self.ui.chat[self.ui.chatid]}\history-client.txt", 'a', encoding='utf-8')
+
+        # Get the input from the message field
+        messageinput = self.ui.message.get('1.0', 'end-1c')
+
+        # If it isn't empty, write it down into open file
+        if messageinput != '':
+            history.write(messageinput + f'⁝{self.msgindex}⁝{time.time()}⁝out' + '\n')
+
+            # Clear the message field
             self.ui.message.delete('1.0', 'end-1c')
 
+            # Increment Message counter
             self.msgindex += 1
-            self.ui.changed = True
-            self.IDDater()
 
+            # Set the flag to change the UI
+            self.ui.changed = True
+
+            # Rewrite loaded messages with a new one
+            self.message_sorter(self.ui.chat[self.ui.chatid])
+
+        # Close the history file
+        history.close()
+
+
+    # Currently unused
     def MemoryForgor(self):
         history = open(r"C:\MaCroS\history-client.txt", 'w')
         history.close()
 
-    def MemoryReceiver(self, rmssg, sender):
-        if Path(rf"C:\MaCroS\{sender}").exists():
-            pass
-        else:
-            Path.mkdir(rf"C:\MaCroS\{sender}")
-            open(rf"C:\MaCroS\{sender}\history-client.txt", 'a', encoding='utf-8')
+
+    def receiver_memory(self, rmssg, sender):
+
+        Path(rf"C:\MaCroS\{sender}").mkdir(exist_ok=True)
+        open(rf"C:\MaCroS\{sender}\history-client.txt", 'a', encoding='utf-8')
+
         rmssg = rmssg.decode('utf-8')
-        if rmssg == 'Onlineλ':
+        if rmssg == '[@Online]': # Failsave
             return
-        self.sendername, rmssg = rmssg.split('ͳ')
-        print(rmssg)
-        rmssg, senderip = rmssg.split('Σ')
+
+        rmssg, sendername = rmssg.split('Σ')
+        # print(rmssg)
+
         if rmssg != '':
             self.ui.inshadowtext = 123123
-            self.inmsgindex += 1
+            self.msgindex += 1
             history = open(rf"C:\MaCroS\{sender}\history-client.txt", 'a', encoding='utf-8')
-            history.write(rmssg + f'⁝{self.inmsgindex}⁝{time.time()}⁝in' + '\n')
+            history.write(rmssg + f'⁝{self.msgindex}⁝{time.time()}⁝in' + '\n')
             history.close()
+
         elif rmssg == '':
             pass
-        self.messages = []
-        history = open(rf"C:\MaCroS\{sender}\history-client.txt", 'r', encoding='utf-8')
-        for line in history:
-            message = line.rstrip('\n').split('⁝')
-            message[2] = float(message[2])
-            self.messages.append(message)
-        self.messages.sort(key=lambda x: float(x[2]))
-        history.close()
+
+        self.message_sorter(sender)
         self.ui.changed=True
